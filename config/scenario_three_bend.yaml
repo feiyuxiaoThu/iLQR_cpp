@@ -1,40 +1,46 @@
-max_simulation_time: 15
+max_simulation_time: 45
 delta_t: 0.1
+relax_log_barrier: false
+huber_loss: false
 
 lqr:
-  N: 30
-  nx: 4
+  N: 50
+  nx: 5
   nu: 2
-  w_pos: 1.0
-  w_vel: 1.0
-  w_acc: 0.5
-  w_stl: 15.0
+  w_pos: 0.1
+  w_vel: 2
+  w_theta: 0.0
+  w_kappa: 1
+  w_acc: 1.5
+  w_dkappa: 5.0
   obstacle_exp_q1: 5.5
   obstacle_exp_q2: 5.75
   state_exp_q1: 3.0
   state_exp_q2: 2.5
-  use_last_solution: false
+  use_last_solution: true
 
 iteration:
-  max_iter: 120
-  init_lamb: 20
+  max_iter: 50
+  init_lamb: 1
   lamb_decay: 0.7
   lamb_amplify: 2.0
-  max_lamb: 10000.0
-  tol: 0.00001
+  max_lamb: 1000.0
+  tol: 0.001
 
 vehicle:
-  target_velocity: 8
+  target_velocity: 10
   wheelbase: 3.6
   width: 2
   length: 4.5
-  velo_max: 10.0
+  velo_max: 15
   velo_min: 0.0
   yaw_lim: 3.14
   acc_max: 3.0
   acc_min: -3.0
-  stl_lim: 1.57
-  d_safe: 1.5
+  kappa_lim: 2
+  dkappa_lim: 1
+  steer_max: 0.524
+  d_safe: 1.8
 
 laneline:
   reference:
