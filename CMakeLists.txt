@@ -20,7 +20,6 @@ elseif(CMAKE_BUILD_TYPE STREQUAL "Release")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17 -O3")
 endif()
 
-
 add_library(matplotlib_cpp INTERFACE)
 find_package(Python3 COMPONENTS Interpreter Development REQUIRED)
 target_link_libraries(matplotlib_cpp INTERFACE
@@ -45,7 +44,7 @@ include_directories(${PROJECT_SOURCE_DIR}/include)
 include_directories(${PROJECT_SOURCE_DIR}/3rdparty)
 
 file(GLOB SOURCE_FILES "${PROJECT_SOURCE_DIR}/src/*.cpp")
-set(3RDPARTY matplotlib_cpp fmt::fmt spdlog::spdlog yaml-cpp::yaml-cpp)
+set(3RDPARTY matplotlib_cpp fmt::fmt spdlog::spdlog yaml-cpp)
 
 add_executable(motion_planning ${SOURCE_FILES})
 target_link_libraries(motion_planning ${3RDPARTY})

@@ -6,7 +6,7 @@ from matplotlib.transforms import Affine2D
 import numpy as np
 import pathlib
 sys.path.append(str(pathlib.Path(__file__).parent))
-
+import imageio  
 from utils import kinematic, constraint
 
 # This demo references: https://github.com/RyYAO98/CILQR_Motion_Planning
@@ -451,7 +451,9 @@ def plot_console(steer: float, acc: float) -> None:
 
 
 def main() -> None:
+    # 主车状态有x,y坐标，速度，航向角
     ego_state = [0., 0., 5.0, 0.]   # [x y v yaw]
+    
     longit_ref = np.linspace(0, 50, 1000)
     lateral_ref = np.linspace(0, 0, 1000)
     ref_waypoints = np.vstack((longit_ref, lateral_ref))
@@ -476,6 +478,10 @@ def main() -> None:
                                    obstacle_preds)
     print('----CILQR Solution Time: {} seconds----'.format(time.process_time() - solver_start_t))
 
+    
+    # 新增：用于存储每一帧图像
+    frames = []
+
     for i in range(HORIZON_LENGTH):
         plt.clf()
         plot_road()
@@ -489,6 +495,15 @@ def main() -> None:
         plt.xlim(-10, 50)
         plt.ylim(-5, 15)
         plt.pause(0.1)
+              # 捕获当前帧
+        fig = plt.gcf()
+        fig.canvas.draw()
+        buf = np.frombuffer(fig.canvas.tostring_argb(), dtype=np.uint8)
+        w, h = fig.canvas.get_width_height()
+        buf = buf.reshape((h, w, 4))
+        image = buf[:, :, 1:]  # 忽略 alpha 通道
+        frames.append(image)
+
 
     plot_road()
     for i in range(0, HORIZON_LENGTH, 2):
@@ -500,7 +515,17 @@ def main() -> None:
         plot_vehicle(VehicleState(obstacle_pred_2[0][i], obstacle_pred_2[1][i],
                                   obstacle_pred_2[2][i], obstacle_pred_2[3][i]),
                                   False, draw_style='fill')
+        fig = plt.gcf()
+        fig.canvas.draw()
+        buf = np.frombuffer(fig.canvas.tostring_argb(), dtype=np.uint8)
+        w, h = fig.canvas.get_width_height()
+        buf = buf.reshape((h, w, 4))
+        image = buf[:, :, 1:]  # 忽略 alpha 通道
+        frames.append(image)
     plt.pause(2)
+
+    gif_path = str(pathlib.Path(__file__).parent.parent / "images" / "2-cilqr-motionplanning.gif")
+    imageio.mimsave(gif_path, frames, fps=10)
 
 
 if __name__ == "__main__":

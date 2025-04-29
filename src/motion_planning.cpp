@@ -170,6 +170,8 @@ int main(int argc, char** argv) {
       initial_conditions[0][2], initial_conditions[0][3], 0;
   CILQRSolver ilqr_solver = CILQRSolver(config);
 
+  int frame_id = 0;  // 新增: 帧计数器
+
   for (double t = 0.; t < max_simulation_time; t += delta_t) {
     size_t index = t / delta_t;
     plt::cla();
@@ -264,10 +266,16 @@ int main(int argc, char** argv) {
 
     plt::xlim(visual_x_min, visual_x_max);
     plt::ylim(visual_y_min, visual_y_max);
+    // 保存每一帧为 PNG 图片
+    std::string filename = fmt::format("frame_{:04d}.png", frame_id);
+    // 保存在当前文件上一层文件夹的images_text中
+    std::string save_path = fmt::format("../images_text/{}", filename);
+    plt::save(save_path);
+    frame_id++;
     plt::pause(delta_t);
   }
 
-  plt::show();
+ // plt::show();
 
   return 0;
 }

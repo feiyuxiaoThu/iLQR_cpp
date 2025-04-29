@@ -1,0 +1,10 @@
+step1:
+  先安装fmt spdlog yaml-cpp这三个库，库的安装去csdn搜一下
+step2:
+  cd iLQR_xiaopeng
+  mkdir build && cd build
+  cmake ..
+  make
+  ./motion_planning
+
+convert -delay 10 -loop 0 frame_*.png motion_planning.gif

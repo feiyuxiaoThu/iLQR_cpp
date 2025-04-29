@@ -5,6 +5,7 @@ from matplotlib.transforms import Affine2D
 import numpy as np
 import pathlib
 sys.path.append(str(pathlib.Path(__file__).parent))
+import imageio
 
 from utils import cubic_spline
 
@@ -17,6 +18,16 @@ max_steer = np.deg2rad(40.0)  # maximum steering angle[rad]
 max_acc = 5
 
 # vehicle parameter [m]
+# 以下是描述车辆基本几何尺寸的参数，单位均为米 (m)
+# LENGTH：车辆总长，用于确定车辆的整体尺寸
+# WIDTH：车辆总宽度，用于确定车辆的横向尺寸
+# BACKTOWHEEL：从车辆后部到后轮轴的距离，
+#              常用于确定车辆重心位置以及在转弯时的几何关系
+# WHEEL_LEN：车轮的长度，用于绘制车轮形状
+# WHEEL_WIDTH：车轮的宽度，用于绘制车轮形状
+# TREAD：轮距，即同一轴上左右两轮之间的距离，
+#        影响车辆转向和稳定性
+# WB：轴距，即前后轴之间的距离，对车辆运动动力学和操控性能至关重要
 LENGTH = 4.5
 WIDTH = 2.2
 BACKTOWHEEL = 1.0
@@ -260,6 +271,10 @@ def do_simulation(cx: list, cy: list, cyaw: list,
 
     e, e_th = 0.0, 0.0
     last_dl = 0.0
+
+    # 新增: 用于保存所有帧
+    frames = []
+    fig = plt.figure()  # 用于捕获当前Figure
     while MAX_T >= time:
         dl, target_ind, e, e_th, acc = lqr_speed_steering_control(
             state, cx, cy, cyaw, ck, e, e_th, speed_profile, lqr_Q, lqr_R)
@@ -304,8 +319,20 @@ def do_simulation(cx: list, cy: list, cyaw: list,
             plt.title("speed[km/h]:" + str(round(state.v * 3.6, 2))
                       + ", target index:" + str(target_ind))
             plt.pause(0.01)
+              # 捕获当前帧
+            fig.canvas.draw()
+            buf = np.frombuffer(fig.canvas.tostring_argb(), dtype=np.uint8)
+            w, h = fig.canvas.get_width_height()
+            buf = buf.reshape((h, w, 4))
+            image = buf[:, :, 1:]  # 忽略 alpha 通道
+            frames.append(image)
 
     plt.show()
+    # 保存为 GIF 动画，设置每秒帧数为 10
+    gif_path = str(pathlib.Path(__file__).parent.parent / "images" / "1-lqr-pathtracking.gif")
+    imageio.mimsave(gif_path, frames, fps=10)
+
+
 
 
 def calc_speed_profile(cyaw: list, target_speed: float) -> list:
@@ -341,7 +368,9 @@ def main():
     ax = [0.0, 15.0, 31.25, 25.0, 18.75, 7.5, -2.5]
     ay = [0.0, -7.5, -12.25, 16.25, 7.5, 12.5, -5.0]
     goal = [ax[-1], ay[-1]]
-
+    # 使用 cubic_spline 模块根据给定的 (ax, ay) 坐标点生成平滑的路径曲线，     
+    # 并返回平滑路径的 x 坐标、y 坐标、航向角 (cyaw)、曲率 (ck) 和弧长 (s)
+    
     cx, cy, cyaw, ck, s = cubic_spline.calc_spline_course(ax, ay, ds=0.1)
     target_speed = 20.0 / 3.6  # simulation parameter km/h -> m/s
     sp = calc_speed_profile(cyaw, target_speed)
