@@ -20,19 +20,8 @@ elseif(CMAKE_BUILD_TYPE STREQUAL "Release")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++17 -O3")
 endif()
 
-add_library(matplotlib_cpp INTERFACE)
-find_package(Python3 COMPONENTS Interpreter Development REQUIRED)
-target_link_libraries(matplotlib_cpp INTERFACE
-  Python3::Python
-  Python3::Module
-)
+include_directories(/usr/include/python3.8)
 
-find_package(Python3 COMPONENTS NumPy)
-if(Python3_NumPy_FOUND)
-  target_link_libraries(matplotlib_cpp INTERFACE Python3::NumPy)
-else()
-  target_compile_definitions(matplotlib_cpp INTERFACE WITHOUT_NUMPY)
-endif()
 
 find_package(fmt REQUIRED)
 find_package(spdlog REQUIRED)
@@ -44,7 +33,10 @@ include_directories(${PROJECT_SOURCE_DIR}/include)
 include_directories(${PROJECT_SOURCE_DIR}/3rdparty)
 
 file(GLOB SOURCE_FILES "${PROJECT_SOURCE_DIR}/src/*.cpp")
-set(3RDPARTY matplotlib_cpp fmt::fmt spdlog::spdlog yaml-cpp)
+set(3RDPARTY fmt::fmt spdlog::spdlog yaml-cpp)
 
 add_executable(motion_planning ${SOURCE_FILES})
 target_link_libraries(motion_planning ${3RDPARTY})
+target_link_libraries(motion_planning
+  /usr/lib/x86_64-linux-gnu/libpython3.8.so
+)

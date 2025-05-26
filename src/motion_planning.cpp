@@ -44,12 +44,12 @@ std::vector<RoutingLine> get_sub_routing_lines(
 }
 
 int main(int argc, char** argv) {
-  // std::string config_path =
-  //     "../config/scenario_three_bend.yaml";
+   std::string config_path =
+       "../config/scenario_two_straight.yaml";
 
   // clang-format off
-  std::string config_path =
-      "../config/scenario_two_straight.yaml";
+  //std::string config_path =
+  //   "../config/scenario_two_straight.yaml";
   // clang-format on  
 
   YAML::Node config;
@@ -270,6 +270,7 @@ int main(int argc, char** argv) {
     std::string filename = fmt::format("frame_{:04d}.png", frame_id);
     // 保存在当前文件上一层文件夹的images_text中
     std::string save_path = fmt::format("../images_text/{}", filename);
+    std::cout << "the save path is" << save_path << std::endl;
     plt::save(save_path);
     frame_id++;
     plt::pause(delta_t);
