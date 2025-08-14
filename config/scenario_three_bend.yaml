@@ -13,6 +13,8 @@ lqr:
   w_kappa: 1
   w_acc: 1.5
   w_dkappa: 5.0
+  weight_centri_acc: 1.0
+  weight_centri_jerk: 1.0
   obstacle_exp_q1: 5.5
   obstacle_exp_q2: 5.75
   state_exp_q1: 3.0

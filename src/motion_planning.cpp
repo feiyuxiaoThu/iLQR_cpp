@@ -45,7 +45,9 @@ std::vector<RoutingLine> get_sub_routing_lines(
 
 int main(int argc, char** argv) {
    std::string config_path =
-       "../config/scenario_two_straight.yaml";
+   "../config/scenario_three_straight.yaml";
+  //  "../config/scenario_two_straight.yaml";
+      //  "../config/scenario_two_straight.yaml";
 
   // clang-format off
   //std::string config_path =
@@ -269,7 +271,7 @@ int main(int argc, char** argv) {
     // 保存每一帧为 PNG 图片
     std::string filename = fmt::format("frame_{:04d}.png", frame_id);
     // 保存在当前文件上一层文件夹的images_text中
-    std::string save_path = fmt::format("../images_text/{}", filename);
+    std::string save_path = fmt::format("../images/three_straight/{}", filename);
     std::cout << "the save path is" << save_path << std::endl;
     plt::save(save_path);
     frame_id++;

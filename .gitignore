@@ -6,6 +6,11 @@ __pycache__/
 *.py[cod]
 *$py.class
 
+images/three_bend/
+images/three_straight/
+images/two_borrow/
+images/two_straight/
+
 # C extensions
 *.so
 
