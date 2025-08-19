@@ -7,6 +7,7 @@
  */
 
 #include "cilqr_solver.hpp"
+#include "cbf_constraints.hpp"
 
 #include <fmt/core.h>
 #include <spdlog/spdlog.h>
@@ -41,6 +42,8 @@ CILQRSolver::CILQRSolver(const YAML::Node& cfg) : is_first_solve(true) {
   use_last_solution = planner_params["use_last_solution"].as<bool>();
   weight_centri_acc = planner_params["weight_centri_acc"].as<double>();
   weight_centri_jerk = planner_params["weight_centri_jerk"].as<double>();
+  tau_scale = planner_params["tau_scale"].as<double>();
+  // tau_scale = planner_params["tau_scale"].as<double>();
 
   YAML::Node iteration_params = cfg["iteration"];
   max_iter = iteration_params["max_iter"].as<double>();
@@ -399,17 +402,37 @@ double CILQRSolver::get_total_cost(const Eigen::MatrixX2d& u,
     // obstacle avoidance constraints
     for (size_t j = 0; j < num_obstacles; ++j) {
       Eigen::Vector3d obs_j_pred_k = obs_preds[j][k];
-      Eigen::Vector2d obs_j_constr =
-          get_obstacle_avoidance_constr(x_k, obs_j_pred_k);
-      if (relax_log_barrier_) {
-        J_barrier_obs += relax_log_barrier(obs_j_constr[0], 5, 2);
-        J_barrier_obs += relax_log_barrier(obs_j_constr[1], 5, 2);
-      } else {
-        J_barrier_obs +=
-            exp_barrier(obs_j_constr[0], obstacle_exp_q1, obstacle_exp_q2);
-        J_barrier_obs +=
-            exp_barrier(obs_j_constr[1], obstacle_exp_q1, obstacle_exp_q2);
+      
+      // --- ACBF Calculation ---
+      // 1. Approximate obstacle velocity
+      Eigen::Vector2d obs_velocity = Eigen::Vector2d::Zero();
+      if (k > 0) {
+        // 修改后
+          obs_velocity(0) = (obs_preds[j][k].x() - obs_preds[j][k - 1].x()) / dt;
+          obs_velocity(1) = (obs_preds[j][k].y() - obs_preds[j][k - 1].y()) / dt;
       }
+
+      // 2. Calculate ego velocity and relative vectors
+      double v = x_k(2);
+      double theta = x_k(3);
+      Eigen::Vector2d ego_velocity(v * std::cos(theta), v * std::sin(theta));
+      Eigen::Vector2d rel_pos(obs_j_pred_k(0) - x_k(0), obs_j_pred_k(1) - x_k(1));
+      Eigen::Vector2d rel_vel = obs_velocity - ego_velocity;
+
+      // 3. Calculate prediction time 'tau'
+      double tau = 0.0;
+      double rel_vel_dot_rel_pos = rel_pos.dot(rel_vel);
+      if (rel_vel_dot_rel_pos < 0) { // Only consider approaching obstacles
+        double rel_pos_norm = rel_pos.norm();
+        double obs_radius = obs_j_pred_k(2);
+        double ego_radius = 0.5 * width; // Approximate with half width
+        double time_to_collision = -(rel_pos_norm - obs_radius - ego_radius) * rel_pos_norm / rel_vel_dot_rel_pos;
+        tau = std::max(0.0, std::min(2.0, time_to_collision)); // Clamp tau
+      }
+
+      // 4. Calculate ACBF cost
+      double acbf_h = cbf::calculate_acbf_h(x_k, obs_j_pred_k, obs_velocity, tau * tau_scale, obs_attr[2]);
+      J_barrier_obs += exp_barrier(-acbf_h, obstacle_exp_q1, obstacle_exp_q2);
     }
     J_barrier_k += J_barrier_obs;
 
@@ -941,40 +964,49 @@ void CILQRSolver::get_total_cost_derivatives_and_Hessians(
     // obstacle avoidance constraints derivatives and Hessians
     for (size_t j = 0; j < num_obstacles; ++j) {
       Eigen::Vector3d obs_j_pred_k = obs_preds[j][k];
-      Eigen::Vector2d obs_j_constr =
-          get_obstacle_avoidance_constr(x_k, obs_j_pred_k);
-      auto [obs_j_front_constr_over_x, obs_j_rear_constr_over_x] =
-          get_obstacle_avoidance_constr_derivatives(x_k, obs_j_pred_k);
 
-      Eigen::VectorXd obs_j_front_barrier_over_x;
-      Eigen::MatrixXd obs_j_front_barrier_over_xx;
-      if (relax_log_barrier_) {
-        std::tie(obs_j_front_barrier_over_x, obs_j_front_barrier_over_xx) =
-            relax_log_barrier_derivative_and_Hessian(
-                obs_j_constr[0], obs_j_front_constr_over_x, 5, 2);
-      } else {
-        std::tie(obs_j_front_barrier_over_x, obs_j_front_barrier_over_xx) =
-            exp_barrier_derivative_and_Hessian(
-                obs_j_constr[0], obs_j_front_constr_over_x, obstacle_exp_q1,
-                obstacle_exp_q2);
-      }
-      Eigen::VectorXd obs_j_rear_barrier_over_x;
-      Eigen::MatrixXd obs_j_rear_barrier_over_xx;
-      if (relax_log_barrier_) {
-        std::tie(obs_j_rear_barrier_over_x, obs_j_rear_barrier_over_xx) =
-            relax_log_barrier_derivative_and_Hessian(
-                obs_j_constr[1], obs_j_rear_constr_over_x, 5, 2);
-      } else {
-        std::tie(obs_j_rear_barrier_over_x, obs_j_rear_barrier_over_xx) =
-            exp_barrier_derivative_and_Hessian(
-                obs_j_constr[1], obs_j_rear_constr_over_x, obstacle_exp_q1,
-                obstacle_exp_q2);
+      // --- ACBF Derivative Calculation ---
+      // 1. Approximate obstacle velocity
+      Eigen::Vector2d obs_velocity = Eigen::Vector2d::Zero();
+      if (k > 0) {
+          // Corrected Code
+          obs_velocity(0) = (obs_preds[j][k].x() - obs_preds[j][k-1].x()) / dt;
+          obs_velocity(1) = (obs_preds[j][k].y() - obs_preds[j][k-1].y()) / dt;
       }
 
-      l_x_barrier.row(k) +=
-          (obs_j_front_barrier_over_x + obs_j_rear_barrier_over_x);
-      l_xx_barrier.block(nx * k, 0, nx, nx) +=
-          (obs_j_front_barrier_over_xx + obs_j_rear_barrier_over_xx);
+      // 2. Calculate ego velocity and relative vectors
+      double v = x_k(2);
+      double theta = x_k(3);
+      Eigen::Vector2d ego_velocity(v * std::cos(theta), v * std::sin(theta));
+      Eigen::Vector2d rel_pos(obs_j_pred_k(0) - x_k(0), obs_j_pred_k(1) - x_k(1));
+      Eigen::Vector2d rel_vel = obs_velocity - ego_velocity;
+
+      // 3. Calculate prediction time 'tau' (treated as constant for derivatives)
+      double tau = 0.0;
+      double rel_vel_dot_rel_pos = rel_pos.dot(rel_vel);
+      if (rel_vel_dot_rel_pos < 0) {
+          double rel_pos_norm = rel_pos.norm();
+          double obs_radius = obs_j_pred_k(2);
+          double ego_radius = 0.5 * width;
+          double time_to_collision = -(rel_pos_norm - obs_radius - ego_radius) * rel_pos_norm / rel_vel_dot_rel_pos;
+          tau = std::max(0.0, std::min(2.0, time_to_collision));
+      }
+
+      // 4. Calculate ACBF derivatives
+      auto [acbf_grad, acbf_hess] = cbf::calculate_acbf_h_derivatives(x_k, obs_j_pred_k, obs_velocity, tau * tau_scale, obs_attr[2]);
+      
+      Eigen::VectorXd acbf_barrier_over_x;
+      Eigen::MatrixXd acbf_barrier_over_xx;
+      double acbf_h = cbf::calculate_acbf_h(x_k, obs_j_pred_k, obs_velocity, tau * tau_scale, obs_attr[2]);
+
+      std::tie(acbf_barrier_over_x, acbf_barrier_over_xx) =
+          exp_barrier_derivative_and_Hessian(-acbf_h, -acbf_grad, obstacle_exp_q1, obstacle_exp_q2);
+
+      double b = exp_barrier(-acbf_h, obstacle_exp_q1, obstacle_exp_q2);
+      acbf_barrier_over_xx += obstacle_exp_q2 * b * (-acbf_hess);
+
+      l_x_barrier.row(k) += acbf_barrier_over_x;
+      l_xx_barrier.block(nx * k, 0, nx, nx) += acbf_barrier_over_xx;
     }
 
     // TODO: bound constraints derivatives and Hessians

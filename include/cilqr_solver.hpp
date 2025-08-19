@@ -142,6 +142,7 @@ class CILQRSolver {
   double steer_max;
   double weight_centri_acc;
   double weight_centri_jerk;
+  double tau_scale;
 
  public:
   ReferenceLine left_bound_ = ReferenceLine();
